@@ -1,0 +1,3 @@
+@echo off
+cd /d "c:\Users\Windows 10 Lite\Desktop\vierenuj\web\lib"
+python user_activity_analyzer.py

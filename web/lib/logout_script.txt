@@ -1,0 +1,51 @@
+### --- USER LOGOUT SCRIPT FOR MIKROTIK OS7 --- ###
+
+:local liupt 0
+:local upt 0
+
+# --- Safe get of uptime ---
+:do {
+    :set liupt [/ip hotspot user get $user limit-uptime]
+    :set upt [/ip hotspot user get $user uptime]
+} on-error={
+    :set liupt 0
+    :set upt 0
+}
+
+:local tmelft ($liupt - $upt)
+
+# --- Check logout cause ---
+:if (($cause="session timeout") or ($cause="traffic limit reached") or ($tmelft < 1)) do={
+
+    # --- Set scheduler to expire very soon ---
+    :do {
+        /system scheduler set [find name=$user] interval=5s
+    } on-error={}
+
+    # --- Remove user-related temp files (safe check) ---
+    :foreach i in=[/file find] do={
+        :local cont ""
+        :do { :set cont [/file get $i contents] } on-error={ :set cont "" }
+        :if ($cont~"^$user") do={
+            /file remove $i
+        }
+    }
+
+    # --- Remove cookies (only when fully consumed) ---
+    :local curCookieIds [/ip hotspot cookie find where user=$user]
+    :foreach ci in=$curCookieIds do={
+        /ip hotspot cookie remove $ci
+    }
+
+    :log warning "($user) TIME FULLY CONSUMED ? cookie removed, will require fresh login"
+
+} else={
+
+    # --- Manual logout / user-request ---
+    :log warning "($user) MANUAL LOGOUT ? cookie kept (will auto-login if within validity)"
+}
+
+# --- Clear scheduler comment safely ---
+:do {
+    /system scheduler set [find name=$user] comment=""
+} on-error={}

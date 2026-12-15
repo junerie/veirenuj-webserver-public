@@ -1,0 +1,45 @@
+# Logs
+nginx/logs/*.log
+nginx/logs/*.pid
+*.log
+
+# Temporary files
+nginx/temp/*
+**/temp/*
+*.tmp
+
+# Backup files
+*.backup.*
+web/config/*.backup.*
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Config files with sensitive data (optional - uncomment if you don't want to share credentials)
+# web/config/config.php
+# web/config/users.json
+# web/config/user.json
+
+# Data files (optional - uncomment to exclude user data)
+# web/data/*
+
+# Word temp files
+~$*.docx
+~$*.doc
+
+# Runtime data (never commit)
+nginx/logs/*
+!nginx/logs/.gitkeep
+web/lib/user_activity_data.json
+web/lib/cache_dashboard.json
+web/data/
+web/config/*.backup.*
+null

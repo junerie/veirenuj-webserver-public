@@ -1,0 +1,139 @@
+# Script: ppp-expire-enhanced
+# Purpose: Auto-expire PPP secrets with flexible expiry dates and better handling
+# Author: Junerie N. Vicoy
+
+# Configuration
+:local targetProfiles {"15MBPS"; "30MBPS"; "50MBPS"}  # Multiple profiles to monitor
+:local defaultExpiryDays 30
+:local batchSize 10  # Process users in batches
+:local captiveServer "192.168.12.1"     ; captive server IP
+:local captivePort "8080"               ; captive server port
+
+# Log script start
+:log info "ppp-expire: Starting optimized PPP secret expiry check..."
+
+# Process profiles in batches to reduce memory usage
+:foreach profile in=$targetProfiles do={
+    :local userCount 0
+    :local processedCount 0
+    
+    # Get count of users for this profile
+    :local userCount [/ppp secret print count-only where profile=$profile]
+    :if ($userCount > 0) do={
+        :log info ("ppp-expire: Found " . $userCount . " users with profile " . $profile)
+        
+        # Process in batches
+        :while ($processedCount < $userCount) do={
+            # Get a batch of users
+            :local users [/ppp secret find where profile=$profile]
+            :local batchEnd (($processedCount + $batchSize) < $userCount ? ($processedCount + $batchSize) : $userCount)
+            
+            :for i from=$processedCount to=($batchEnd - 1) do={
+                :if ($i < [:len $users]) do={
+                    :local s ($users->$i)
+                    :local name [/ppp secret get $s name]
+                    :local comment [/ppp secret get $s comment]
+                    :local schedName ("ppp-exp-" . $name)
+                    
+                    # Parse expiry date from comment if exists
+                    :local expiryDays $defaultExpiryDays
+                    :local hasCustomExpiry false
+                    
+                    # Look for "expiry:YYYY-MM-DD" pattern in comment
+                    :if ([:len $comment] > 0) do={
+                        :local expiryPos [:find $comment "expiry:"]
+                        :if ([:typeof $expiryPos] != "nil") do={
+                            :local expiryStr [:pick $comment ($expiryPos + 7) ($expiryPos + 17)]
+                            # If we found a valid date format, use it
+                            :if ([:len $expiryStr] = 10) do={
+                                :set hasCustomExpiry true
+                            }
+                        }
+                    }
+                    
+                    # Skip if scheduler already exists
+                    :if ([:len [/system scheduler find where name=$schedName]] = 0) do={
+                        :local expireTime
+                        :local expireTimeStr
+                        
+                        # Calculate expiry time
+                        :if ($hasCustomExpiry) do={
+                            # Use custom expiry date from comment
+                            :local expiryPos [:find $comment "expiry:"]
+                            :local expiryDateStr [:pick $comment ($expiryPos + 7) ($expiryPos + 17)]
+                            :set expireTime [:totime ($expiryDateStr . " 23:59:59")]
+                            :set expireTimeStr $expiryDateStr
+                        } else={
+                            # Use default expiry (now + defaultExpiryDays)
+                            :local nowTime [/system clock get time]
+                            :local nowDate [/system clock get date]
+                            :set expireTime ([:totime ($nowDate . " " . $nowTime)] + ($expiryDays * 1d))
+                            :set expireTimeStr [:tostr $expireTime]
+                        }
+                        
+                        # Create enhanced on-event action
+                        :local onEvent ("# Auto-generated expiry action for " . $name . "
+                                        :local userName \"" . $name . "\"
+                                        :local userComment \"" . $comment . "\"
+                                        :local schedName \"" . $schedName . "\"
+                                        :local captiveServer \"" . $captiveServer . "\"
+                                        :local captivePort \"" . $captivePort . "\"
+                                        
+                                        # Get user's current IP if active
+                                        :local userIP \"\"
+                                        :local activeSession [/ppp active find where user=\$userName]
+                                        :if ([:len \$activeSession] > 0) do={
+                                            :set userIP [/ppp active get \$activeSession address]
+                                            
+                                            # Add to expired users list
+                                            :if ([:len \$userIP] > 0) do={
+                                                /ip firewall address-list add list=expired_users address=\$userIP comment=(\"Expired: \" . \$userName . \" - \" . \$userComment) timeout=7d
+                                            }
+                                            
+                                            # Terminate active session
+                                            /ppp active remove \$activeSession
+                                        }
+                                        
+                                        # Disable the PPP secret
+                                        /ppp secret disable [find name=\$userName]
+                                        
+                                        # Update comment to show expiry
+                                        :local newComment (\$userComment . \",expired:\" . [/system clock get date])
+                                        /ppp secret set [find name=\$userName] comment=\$newComment
+                                        
+                                        # Remove the scheduler
+                                        /system scheduler remove [find name=\$schedName]
+                                        
+                                        # Log the expiry
+                                        :log warning (\"ppp-expire: User \" . \$userName . \" has been expired and disabled. IP was: \" . \$userIP)
+                                        ")
+                        
+                        # Create the scheduler
+                        /system scheduler add name=$schedName start-time=$expireTime interval=0 \
+                            comment=("Auto-expiry for PPP user: " . $name) on-event=$onEvent
+                    }
+                }
+            }
+            
+            :set processedCount ($processedCount + $batchSize)
+            
+            # Small delay to prevent overwhelming the system
+            :delay 100ms
+        }
+    }
+}
+
+# Clean up old expired schedulers (optional maintenance)
+:foreach sched in=[/system scheduler find where comment~"Auto-expiry for PPP user"] do={
+    :local schedComment [/system scheduler get $sched comment]
+    :local schedName [/system scheduler get $sched name]
+    
+    # Check if the corresponding PPP secret still exists
+    :local userName [:pick $schedName 12 [:len $schedName]]
+    :if ([:len [/ppp secret find where name=$userName]] = 0) do={
+        :log info ("ppp-expire: Removing orphaned scheduler: " . $schedName)
+        /system scheduler remove $sched
+    }
+}
+
+:log info "ppp-expire: Optimized PPP secret expiry check completed."

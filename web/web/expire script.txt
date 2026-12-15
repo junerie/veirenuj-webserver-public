@@ -1,0 +1,55 @@
+# Enhanced PPP Expire Script for MikroTik version 7
+# This script properly handles expired users and adds them to appropriate lists
+
+:local userName $1
+:local userComment $2
+:local expireTime $3
+:local schedName ($userName . "-expire")
+
+# Get MikroTik's IP address for redirect
+:local mikrotikIP [/ip address get [find interface="bridge"] address]
+:local gatewayIP [:pick $mikrotikIP 0 [:find $mikrotikIP "/"]]
+
+# Enhanced on-event action for version 7 compatibility
+:local onEvent ("# Auto-generated expiry action for " . $userName . "
+                :local userName \"" . $userName . "\"
+                :local userComment \"" . $userComment . "\"
+                :local schedName \"" . $schedName . "\"
+                :local gatewayIP \"" . $gatewayIP . "\"
+                
+                # Get user's current IP if active
+                :local userIP \"\"
+                :local activeSession [/ppp active find where user=\$userName]
+                :if ([:len \$activeSession] > 0) do={
+                    :set userIP [/ppp active get \$activeSession address]
+                    :log warning (\"ppp-expire: Disconnecting active session for \" . \$userName . \" (IP: \" . \$userIP . \")
+                    
+                    # Add to expired users list for redirect
+                    :if ([:len \$userIP] > 0) do={
+                        /ip firewall address-list add list=expired_users address=\$userIP comment=(\"Expired: \" . \$userName . \" - \" . \$userComment) timeout=7d
+                    }
+                }
+                
+                # Also add to NON-PAYMENT list for compatibility
+                /ip firewall address-list add list=NON-PAYMENT address=\$userIP comment=(\"Expired PPP: \" . \$userName) timeout=7d
+                
+                # Terminate active session
+                /ppp active remove \$activeSession
+                
+                # Disable the PPP secret
+                /ppp secret disable [find name=\$userName]
+                
+                # Update comment to show expiry
+                :local newComment (\$userComment . \",expired:\" . [/system clock get date])
+                /ppp secret set [find name=\$userName] comment=\$newComment
+                
+                # Remove the scheduler
+                /system scheduler remove [find name=\$schedName]
+                
+                # Log the expiry
+                :log warning (\"ppp-expire: User \" . \$userName . \" has been expired and disabled. IP was: \" . \$userIP)
+                ")
+
+# Create the scheduler
+/system scheduler add name=$schedName start-time=$expireTime interval=0 \
+    comment=("Auto-expiry for PPP user: " . $userName) on-event=$onEvent

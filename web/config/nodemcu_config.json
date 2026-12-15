@@ -1,0 +1,9 @@
+[
+    {
+        "id": 1,
+        "name": "Example NodeMCU",
+        "ip": "192.168.88.200",
+        "token": "CHANGE_ME",
+        "enabled": false
+    }
+]

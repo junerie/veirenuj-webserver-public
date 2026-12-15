@@ -1,0 +1,173 @@
+╔════════════════════════════════════════════════════════════════════════════╗
+║                                                                            ║
+║           VIERENUJ WEBSERVER - PC MIGRATION CHECKLIST                      ║
+║                                                                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+Print this checklist and follow step-by-step when moving to a new PC/Laptop
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ PHASE 1: PREPARATION (On Old PC)                                          │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  [ ] Stop the webserver (click "Stop Server" button)
+  
+  [ ] Backup the entire vierenuj folder to USB drive or network
+  
+  [ ] Note down your current settings:
+      - MikroTik IP: _______________________
+      - MikroTik Username: _______________________
+      - MikroTik Password: _______________________
+      - Port Number: _______________________
+      - Admin Password: _______________________
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ PHASE 2: TRANSFER                                                         │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  [ ] Copy entire vierenuj folder to new PC
+  
+  [ ] Location on new PC: _________________________________________
+      (Example: D:\MyServer\vierenuj)
+  
+  [ ] Verify all files are present:
+      [ ] Vierenuj Webserver v3.exe
+      [ ] CONFIGURE_PATH.bat
+      [ ] version3.ps1
+      [ ] nginx folder
+      [ ] php_runtime folder
+      [ ] web folder
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ PHASE 3: CONFIGURATION (On New PC)                                        │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  [ ] STEP 1: Run automatic configuration
+      → Double-click: CONFIGURE_PATH.bat
+      → Wait for "SUCCESS" message
+      → Verify path ends with "/web"
+      → Press any key to close
+  
+  [ ] STEP 2: Update MikroTik settings (if IP changed)
+      → Open: web\config\config.php
+      → Update line 3: define('MT_SERVER', 'NEW_IP_HERE');
+      → Update line 4: MT_USERNAME (if changed)
+      → Update line 5: MT_PASSWORD (if changed)
+      → Update line 11: RADIUS_SERVER (same as MT_SERVER)
+      → Save and close
+  
+  [ ] STEP 3: Check port availability
+      → Open Command Prompt (cmd)
+      → Type: netstat -an | find "8080"
+      → If port is in use, change it in nginx\conf\nginx.conf (line 12)
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ PHASE 4: TESTING                                                          │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  [ ] Double-click: Vierenuj Webserver v3.exe
+  
+  [ ] Click: "Start Server"
+  
+  [ ] Verify status shows: "Server Status: RUNNING"
+  
+  [ ] Check browser opens automatically to: http://localhost:8080
+  
+  [ ] Test login page: http://localhost:8080/login.php
+      Username: admin
+      Password: admin (or your custom password)
+  
+  [ ] Test MikroTik connection from web interface
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ PHASE 5: NETWORK ACCESS (If accessing from other devices)                 │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  [ ] Find new PC's IP address:
+      → Open Command Prompt
+      → Type: ipconfig
+      → Note IPv4 Address: _______________________
+  
+  [ ] Configure Windows Firewall:
+      [ ] Open Windows Defender Firewall
+      [ ] Click "Advanced Settings"
+      [ ] Click "Inbound Rules" → "New Rule"
+      [ ] Select "Port" → TCP → 8080
+      [ ] Allow the connection
+      [ ] Check all profiles
+      [ ] Name: "Vierenuj Webserver"
+  
+  [ ] Test from another device:
+      → Open browser
+      → Go to: http://YOUR_PC_IP:8080
+      → Should see the webserver homepage
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ PHASE 6: FINAL VERIFICATION                                               │
+└────────────────────────────────────────────────────────────────────────────┘
+
+  [ ] Server starts without errors
+  [ ] Web interface is accessible
+  [ ] Login works correctly
+  [ ] MikroTik connection successful
+  [ ] All features working properly
+  [ ] Network access working (if needed)
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ TROUBLESHOOTING QUICK REFERENCE                                           │
+└────────────────────────────────────────────────────────────────────────────┘
+
+ERROR: "404 Not Found" or "No input file specified"
+FIX: Run CONFIGURE_PATH.bat again, verify path ends with /web
+
+ERROR: "Server failed to start"
+FIX: Check if port 8080 is in use, run as Administrator
+
+ERROR: "Can't access from other devices"
+FIX: Check Windows Firewall, verify IP address
+
+ERROR: "MikroTik connection failed"
+FIX: Update config.php with correct MikroTik IP and credentials
+
+
+┌────────────────────────────────────────────────────────────────────────────┐
+│ IMPORTANT FILES REFERENCE                                                 │
+└────────────────────────────────────────────────────────────────────────────┘
+
+Path Configuration:
+  • CONFIGURE_PATH.bat         ← Auto-configure tool (DOUBLE-CLICK THIS!)
+  • nginx\conf\nginx.conf      ← Manual path edit (line 21 - MUST end with /web)
+
+MikroTik Settings:
+  • web\config\config.php      ← Router credentials
+
+Documentation:
+  • README.md                  ← Quick start guide
+  • SETUP_ON_NEW_PC.md        ← Detailed setup instructions
+
+
+╔════════════════════════════════════════════════════════════════════════════╗
+║                           MIGRATION COMPLETED!                             ║
+║                                                                            ║
+║  Date: _______________  Time: _______________                             ║
+║  Completed by: _____________________________                              ║
+║  New PC Location: __________________________                              ║
+║                                                                            ║
+╚════════════════════════════════════════════════════════════════════════════╝
+
+
+NOTES:
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+________________________________________________________________________________
+
+________________________________________________________________________________
